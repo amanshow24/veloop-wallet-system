@@ -56,27 +56,30 @@ flowchart LR
 ```mermaid
 sequenceDiagram
     actor User
-    actor Admin as ADMIN / INTERNAL
-    participant UI as Role-specific React client
-    participant API as Express API
-    participant DB as MongoDB
-    User->>UI: Choose configured payout option
-    UI->>API: POST /api/withdrawals + Idempotency-Key
+    actor Reviewer
+    participant Client
+    participant API
+    participant DB
+    User->>Client: Choose configured payout option
+    Client->>API: POST /api/withdrawals + Idempotency-Key
     API->>DB: Validate eligibility and balance
     API->>DB: Transaction: request + wallet debit + ledger + audit
     DB-->>API: Commit
-    API-->>UI: Created (or idempotent replay)
-    Admin->>UI: Review request
-    UI->>API: Process / approve / reject
+    API-->>Client: Created or idempotent replay
+    Reviewer->>Client: Review withdrawal
+    Client->>API: Process, approve, or reject
     API->>DB: Check role and valid status transition
     alt Process or approve
         API->>DB: Save status history and audit
-        Note over API,DB: Approval records review only; it does not pay out
+        DB-->>API: Commit
+        API-->>Client: Status updated; no payout sent
     else Reject
         API->>DB: Transaction: reject + refund + reversal ledger + audit
+        DB-->>API: Commit
+        API-->>Client: Rejected and refunded
     end
-    User->>UI: Cancel a pending or processing request
-    UI->>API: PATCH /api/withdrawals/:id/cancel
+    User->>Client: Cancel pending or processing request
+    Client->>API: PATCH /api/withdrawals/:id/cancel
     API->>DB: Transaction: cancel + refund + reversal ledger + audit
 ```
 
