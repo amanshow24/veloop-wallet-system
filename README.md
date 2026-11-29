@@ -72,7 +72,7 @@ sequenceDiagram
     alt Process or approve
         API->>DB: Save status history and audit
         DB-->>API: Commit
-        API-->>Client: Status updated; no payout sent
+        API-->>Client: Status updated, no payout sent
     else Reject
         API->>DB: Transaction: reject + refund + reversal ledger + audit
         DB-->>API: Commit
