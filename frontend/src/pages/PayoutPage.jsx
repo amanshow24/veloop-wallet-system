@@ -190,6 +190,22 @@ function PayoutPage() {
     }
   }
 
+  async function cancelWithdrawal() {
+    if (!withdrawal) return;
+    setSubmitting(true);
+    setFormError('');
+    try {
+      const result = await api.cancelWithdrawal(withdrawal.withdrawalId);
+      setWithdrawal(result.withdrawal);
+      await refreshWallet(1);
+      setRefreshMessage('The withdrawal was cancelled and the balance was refunded.');
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (loadingMethods) {
     return <LoadingState label="Loading payout methods…" />;
   }
@@ -365,8 +381,18 @@ function PayoutPage() {
             <p className="muted-copy">
               Withdrawal {withdrawal.withdrawalId} · {formatDate(withdrawal.requestedAt)}
             </p>
-            <span className="status-badge status-pending">{withdrawal.status}</span>
+            <span className={`status-badge status-${withdrawal.status.toLowerCase()}`}>{withdrawal.status}</span>
             {refreshMessage ? <p className="success-note">{refreshMessage}</p> : null}
+            {['PENDING', 'PROCESSING'].includes(withdrawal.status) ? (
+              <button
+                className="button button-small button-secondary"
+                type="button"
+                onClick={() => void cancelWithdrawal()}
+                disabled={submitting}
+              >
+                {submitting ? 'Cancelling…' : 'Cancel withdrawal'}
+              </button>
+            ) : null}
             <Link className="inline-link" to="/wallet">View updated wallet and transactions</Link>
           </div>
         </section>

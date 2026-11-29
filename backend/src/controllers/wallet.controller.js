@@ -1,4 +1,5 @@
 const walletService = require('../services/walletService');
+const { CURRENCY_RULES, WALLET_CURRENCIES } = require('../models/constants');
 
 function serializeWallet(wallet) {
   return {
@@ -89,10 +90,21 @@ function createMutationHandler(operation) {
   };
 }
 
+function getCurrencies(_req, res) {
+  res.status(200).json({
+    success: true,
+    currencies: WALLET_CURRENCIES.map((currency) => ({
+      currency,
+      ...CURRENCY_RULES[currency],
+    })),
+  });
+}
+
 module.exports = {
   createMutationHandler,
   getWallet,
   getWalletSummary,
   getWalletTransactions,
   serializeWallet,
+  getCurrencies,
 };

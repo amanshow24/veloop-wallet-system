@@ -6,6 +6,7 @@ const {
   getWallet,
   getWalletSummary,
   getWalletTransactions,
+  getCurrencies,
 } = require('../controllers/wallet.controller');
 const {
   validateEmptyQuery,
@@ -17,6 +18,7 @@ const router = express.Router();
 const authorizeWalletMutation = authorizeRoles('ADMIN', 'INTERNAL');
 
 router.use(authenticate);
+router.get('/currencies', validateEmptyQuery, getCurrencies);
 router.get('/summary', validateEmptyQuery, getWalletSummary);
 router.get('/transactions', validateTransactionQuery, getWalletTransactions);
 router.get('/', validateEmptyQuery, getWallet);

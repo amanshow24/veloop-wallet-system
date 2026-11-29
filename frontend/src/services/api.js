@@ -82,5 +82,26 @@ const api = {
       body: { method, optionId, payoutDetails },
       headers: { 'Idempotency-Key': idempotencyKey },
     }),
+  withdrawals: ({ page = 1, limit = 20, status } = {}) =>
+    request(`/withdrawals?page=${page}&limit=${limit}${status ? `&status=${status}` : ''}`),
+  cancelWithdrawal: (withdrawalId) =>
+    request(`/withdrawals/${withdrawalId}/cancel`, { method: 'PATCH', body: {} }),
+  adminUsers: ({ page = 1, limit = 20, status, role } = {}) =>
+    request(`/admin/users?page=${page}&limit=${limit}${status ? `&status=${status}` : ''}${role ? `&role=${role}` : ''}`),
+  adminWithdrawals: ({ page = 1, limit = 20, status } = {}) =>
+    request(`/admin/withdrawals?page=${page}&limit=${limit}${status ? `&status=${status}` : ''}`),
+  adminTransactions: ({ page = 1, limit = 20, currency } = {}) =>
+    request(`/admin/transactions?page=${page}&limit=${limit}${currency ? `&currency=${currency}` : ''}`),
+  updateUserStatus: (userId, accountStatus) =>
+    request(`/admin/users/${userId}/status`, {
+      method: 'PATCH',
+      body: { accountStatus },
+    }),
+  walletCredit: (body) =>
+    request('/wallet/credit', { method: 'POST', body }),
+  walletDebit: (body) =>
+    request('/wallet/debit', { method: 'POST', body }),
+  reviewWithdrawal: (withdrawalId, action, body = {}) =>
+    request(`/withdrawals/${withdrawalId}/${action}`, { method: 'PATCH', body }),
 };
 export default api;

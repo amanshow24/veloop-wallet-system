@@ -22,7 +22,7 @@
 
 | Area | Technologies and capabilities |
 |---|---|
-| Client | React 18, Vite, React Router |
+| Client | React 18, Vite, React Router; role-specific user and administration screens |
 | API | Node.js, Express 4, Mongoose |
 | Database | MongoDB replica set or sharded cluster |
 | Authentication | bcrypt password hashing, signed JWT bearer tokens |
@@ -31,43 +31,66 @@
 | Operations | Health/readiness endpoints, rate limits, audit records, Render/Vercel configs |
 
 Public registration creates a standard `USER` account with an empty wallet.
-Wallet credits/debits and withdrawal review are restricted to `ADMIN` and
-`INTERNAL` accounts provisioned by trusted operators. There is no reviewer UI.
+Users access their wallet and payout pages; `ADMIN` and `INTERNAL` accounts
+land on the separate administration dashboard. Wallet credits/debits and
+withdrawal review are restricted to those privileged roles, provisioned only
+by trusted operators or the local demo seed.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Browser["React + Vite<br/>Wallet / Payout pages"] -->|"JSON over HTTPS<br/>Bearer JWT"| API["Express API<br/>Routes · Validation · Services"]
+    User["USER account"] --> UserUI["React client<br/>Wallet · Payout"]
+    Staff["ADMIN / INTERNAL account"] --> AdminUI["React client<br/>Administration dashboard"]
+    UserUI -->|"JSON over HTTPS<br/>Bearer JWT"| API["Express API<br/>Routes · Validation · Services"]
+    AdminUI -->|"JSON over HTTPS<br/>Bearer JWT"| API
     API -->|"Mongoose"| DB[("MongoDB<br/>Replica set / sharded cluster")]
     API --> Auth["JWT authentication<br/>Role authorization"]
-    API --> Audit["Append-only audit +<br/>wallet transaction records"]
+    API --> Ledger["MongoDB transactions<br/>Wallet · Ledger · Audit"]
+    Ledger --> DB
     API -. "No payment provider connected" .-> Provider["External payout service"]
 ```
 
-### Request and money-movement flow
+### User and administration workflow
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant UI as React client
+    actor Admin as ADMIN / INTERNAL
+    participant UI as Role-specific React client
     participant API as Express API
     participant DB as MongoDB
     User->>UI: Choose configured payout option
     UI->>API: POST /api/withdrawals + Idempotency-Key
-    API->>DB: Verify account, option, eligibility and balance
-    API->>DB: Transaction: withdrawal + wallet debit + ledger + audit
+    API->>DB: Validate eligibility and balance
+    API->>DB: Transaction: request + wallet debit + ledger + audit
     DB-->>API: Commit
-    API-->>UI: 201 withdrawal (or 200 idempotent replay)
+    API-->>UI: Created (or idempotent replay)
+    Admin->>UI: Review request
+    UI->>API: Process / approve / reject
+    API->>DB: Check role and valid status transition
+    alt Process or approve
+        API->>DB: Save status history and audit
+        Note over API,DB: Approval records review only; it does not pay out
+    else Reject
+        API->>DB: Transaction: reject + refund + reversal ledger + audit
+    end
+    User->>UI: Cancel a pending or processing request
+    UI->>API: PATCH /api/withdrawals/:id/cancel
+    API->>DB: Transaction: cancel + refund + reversal ledger + audit
 ```
 
-Review approval changes the request status only; it does not transfer funds.
+Wallet credits/debits, withdrawal debits, and rejection/cancellation refunds are
+transactional: the balance, ledger entry, and associated audit/status data
+commit together or are rolled back. Withdrawal idempotency keys prevent
+duplicate submissions. Approval records a status only; no payment provider is
+connected and no actual payout is sent.
 
 ## Repository map
 
 | Path | Responsibility |
 |---|---|
-| `frontend/src/pages/` | Signup, login, wallet, and payout screens |
+| `frontend/src/pages/` | Signup, login, user wallet/payout, and privileged administration screens |
 | `frontend/src/services/api.js` | Browser-side API client and bearer-token handling |
 | `backend/src/routes/` | HTTP endpoint definitions |
 | `backend/src/controllers/` | Request handling and response serialization |
@@ -114,6 +137,27 @@ Start the API:
 npm run dev
 ```
 
+### Demo account
+
+For local demonstration, set `SEED_DEMO_DATA=true` and
+set a private `DEMO_USER_PASSWORD` in `backend\.env`, then run this once from
+the `backend` directory:
+
+```powershell
+npm run seed:demo
+```
+
+This creates the sample user and wallet history. Sign in on the login page with:
+
+| Account | Email | Password |
+|---|---|---|
+| Demo user | `demo@veloop.test` | The value of `DEMO_USER_PASSWORD` in `backend\.env` |
+
+The User Demo preset fills the demo email; enter the configured password
+manually. Use the same password that was set when the demo user was first
+seeded; rerunning the seed does not change an existing demo user's password.
+The seed is for development only; never run it against production.
+
 ### 2. Configure and run the client
 
 Open a second PowerShell terminal at the repository root:
@@ -140,7 +184,7 @@ client defaults to `http://localhost:5000/api`.
 | `TRUST_PROXY_HOPS` | API | `0`; set to the number of trusted proxies in front of the API |
 | `VITE_API_BASE_URL` | Client | `http://localhost:5000/api`; public build-time URL, not a secret |
 | `SEED_DEMO_DATA` | API seed | `false`; explicitly set to `true` to run the demo seed |
-| `DEMO_USER_PASSWORD` | API seed | Required private 8–72-byte password when demo seeding |
+| `DEMO_USER_PASSWORD` | API seed | Required private 8–72-byte value before seeding |
 | `SEED_PAYOUT_REFERENCE_VALUES` | API seed | `false`; explicitly set to `true` to load reference payout data |
 | `PAYOUT_REFERENCE_DATABASE` | API seed | Optional exact database-name guard for reference data |
 
@@ -157,6 +201,11 @@ credentials or signing secrets into frontend environment variables.
   client.
 - Withdrawal submission with server-validated amounts, request idempotency,
   wallet debit, and review state history.
+- Withdrawal cancellation for PENDING or PROCESSING requests with an atomic
+  balance refund and reversal ledger entry.
+- Administrative dashboard for users, account status, wallet adjustments,
+  withdrawal transitions, and the complete transaction ledger.
+- Currency policy metadata for VES, SVES, Gems, Tokens, and Spins.
 - Privileged processing, approval, and rejection. Rejection restores the
   original wallet amount in a new reversal ledger entry.
 - Liveness (`/api/health`) and database-readiness (`/api/ready`) probes.
@@ -198,16 +247,21 @@ The payout integration test requires a disposable database name ending in
 ## Demo and reference data
 
 Both seeds are opt-in. The demo seed creates `demo@veloop.test` with sample
-balances and history; the reference seed configures assignment-reference UPI
-options and leaves unsupported payout methods unavailable. Read the guards in
+balances and history, and provisions a separate privileged demo role for
+testing the administration dashboard. The reference seed configures
+assignment-reference UPI options and leaves unsupported payout methods
+unavailable. Read the guards in
 [`backend/seed/`](./backend/seed/) before running either command. Never run
 seeds against production or enter real personal payout information.
 
 Seeded users/options are created only in the database pointed to when the seed
 runs; deploying the app does not copy local data. Review and wallet mutation
 routes require an `ADMIN` or `INTERNAL` account created through trusted
-administration. Public signup cannot grant those roles. A withdrawal approval
-only records a status change; it does not execute a transfer.
+administration or the local demo seed. Public signup cannot grant those roles.
+Privileged users land on the administration dashboard rather than the wallet
+and payout pages. The demo administrator has no sample reward balance; demo
+user credentials are documented above. A withdrawal approval only records a
+status change; it does not execute a transfer.
 
 ## Deployment
 

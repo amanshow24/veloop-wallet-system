@@ -428,6 +428,11 @@ const TRANSITIONS = {
     to: 'REJECTED',
     action: 'WITHDRAWAL_REJECTED',
   },
+  cancel: {
+    from: ['PENDING', 'PROCESSING'],
+    to: 'CANCELLED',
+    action: 'WITHDRAWAL_CANCELLED',
+  },
 };
 
 async function transitionWithdrawal({
@@ -460,6 +465,9 @@ async function transitionWithdrawal({
       if (!current) {
         throw httpError(404, 'Withdrawal not found.');
       }
+      if (action === 'cancel' && String(current.userId) !== String(normalizedActorId)) {
+        throw httpError(403, 'You are not authorized to cancel this withdrawal.');
+      }
       if (!transition.from.includes(current.status)) {
         throw httpError(409, `Withdrawal cannot transition from ${current.status} to ${transition.to}.`);
       }
@@ -475,7 +483,7 @@ async function transitionWithdrawal({
           },
         },
       };
-      if (action === 'approve' || action === 'reject') {
+      if (action === 'approve' || action === 'reject' || action === 'cancel') {
         update.$set.processedAt = new Date();
         update.$set.processedBy = normalizedActorId;
       }
@@ -496,7 +504,7 @@ async function transitionWithdrawal({
       }
 
       let reversalTransactionId;
-      if (action === 'reject') {
+      if (action === 'reject' || action === 'cancel') {
         const reversal = await walletService.creditWallet({
           userId: current.userId,
           actorId: normalizedActorId,
@@ -504,8 +512,14 @@ async function transitionWithdrawal({
           amount: current.currencyAmount,
           type: 'ADMIN_CREDIT',
           source: 'WITHDRAWAL_REVERSAL',
-          referenceId: `${current.withdrawalId}:reversal`,
-          description: `Reversal for rejected withdrawal ${current.withdrawalId}`,
+          referenceId:
+            action === 'reject'
+              ? `${current.withdrawalId}:rejection-reversal`
+              : `${current.withdrawalId}:cancellation-reversal`,
+          description:
+            action === 'reject'
+              ? `Reversal for rejected withdrawal ${current.withdrawalId}`
+              : `Refund for cancelled withdrawal ${current.withdrawalId}`,
           metadata: { withdrawalId: current.withdrawalId },
           ipAddress,
           session,
@@ -522,6 +536,7 @@ async function transitionWithdrawal({
           fromStatus: current.status,
           toStatus: transition.to,
           ...(action === 'reject' ? { reason: reason.trim(), reversalTransactionId } : {}),
+          ...(action === 'cancel' ? { reversalTransactionId } : {}),
           ...(reviewNote ? { reviewNote } : {}),
         },
         ipAddress,

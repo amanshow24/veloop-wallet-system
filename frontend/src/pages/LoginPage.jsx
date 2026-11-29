@@ -13,6 +13,21 @@ function LoginPage() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [demoRole, setDemoRole] = useState('USER');
+  const homePath = (account) =>
+    ['ADMIN', 'INTERNAL'].includes(account?.role) ? '/admin' : '/wallet';
+
+  function chooseDemo(role) {
+    setDemoRole(role);
+    setFormError('');
+    if (role === 'ADMIN') {
+      setEmail('admin@veloop.test');
+      setPassword('Admin@123456');
+    } else {
+      setEmail('demo@veloop.test');
+      setPassword('');
+    }
+  }
 
   if (loading) {
     return (
@@ -23,7 +38,7 @@ function LoginPage() {
     );
   }
   if (user) {
-    return <Navigate to="/wallet" replace />;
+    return <Navigate to={homePath(user)} replace />;
   }
 
   async function handleSubmit(event) {
@@ -31,8 +46,13 @@ function LoginPage() {
     setFormError('');
     setSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
-      navigate(location.state?.from || '/wallet', { replace: true });
+      const account = await login({ email: email.trim(), password });
+      navigate(
+        ['ADMIN', 'INTERNAL'].includes(account?.role)
+          ? '/admin'
+          : location.state?.from || '/wallet',
+        { replace: true },
+      );
     } catch (error) {
       setFormError(error.message);
     } finally {
@@ -47,6 +67,23 @@ function LoginPage() {
         <p className="eyebrow">VELoop Rewards</p>
         <h1>Welcome back</h1>
         <p className="muted-copy">Sign in to view your wallet and redemption options.</p>
+
+        <div className="demo-role-selector" role="group" aria-label="Choose demo account type">
+          <button
+            type="button"
+            className={`demo-role-button${demoRole === 'USER' ? ' active' : ''}`}
+            onClick={() => chooseDemo('USER')}
+          >
+            User demo
+          </button>
+          <button
+            type="button"
+            className={`demo-role-button${demoRole === 'ADMIN' ? ' active' : ''}`}
+            onClick={() => chooseDemo('ADMIN')}
+          >
+            Admin demo
+          </button>
+        </div>
 
         <Alert>{formError || sessionError}</Alert>
 
@@ -71,6 +108,11 @@ function LoginPage() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Enter your password"
+            hint={
+              demoRole === 'USER'
+                ? 'Use the value configured as DEMO_USER_PASSWORD in backend/.env.'
+                : undefined
+            }
             required
           />
           <button className="button button-primary button-wide" type="submit" disabled={submitting}>

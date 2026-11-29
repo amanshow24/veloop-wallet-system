@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const isPrivileged = ['ADMIN', 'INTERNAL'].includes(user?.role);
+  const homePath = isPrivileged ? '/admin' : '/wallet';
 
   function handleLogout() {
     logout();
@@ -13,17 +15,25 @@ function AppLayout() {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <NavLink className="brand" to="/wallet" aria-label="VELoop Rewards home">
+        <NavLink className="brand" to={homePath} aria-label="VELoop Rewards home">
           <span className="brand-mark brand-mark-small" aria-hidden="true">V</span>
           <span>VELoop <span className="brand-light">Rewards</span></span>
         </NavLink>
         <nav aria-label="Main navigation">
-          <NavLink to="/wallet" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            Wallet
-          </NavLink>
-          <NavLink to="/payout" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            Payout
-          </NavLink>
+          {!isPrivileged ? (
+            <>
+              <NavLink to="/wallet" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+                Wallet
+              </NavLink>
+              <NavLink to="/payout" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+                Payout
+              </NavLink>
+            </>
+          ) : (
+            <NavLink to="/admin" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+              Administration
+            </NavLink>
+          )}
         </nav>
         <div className="user-menu">
           <span className="user-name">{user?.name}</span>

@@ -17,4 +17,37 @@ const TRANSACTION_TYPES = [
   'CORRECTION',
 ];
 
-module.exports = { TRANSACTION_TYPES, WALLET_CURRENCIES };
+const CURRENCY_RULES = {
+  VES: {
+    label: 'VELOOP VES',
+    earning: 'Rewards, bonuses, referrals, daily rewards, ads, games, and exchanges.',
+    debit: 'Withdrawals, exchanges, corrections, and administrator adjustments.',
+    redemption: 'Redeemable through configured payout options.',
+  },
+  SVES: {
+    label: 'Staked VES',
+    earning: 'Staking rewards and administrator-program rewards.',
+    debit: 'Exchanges, corrections, and administrator adjustments.',
+    redemption: 'May be exchanged or redeemed only when a payout option is configured.',
+  },
+  GEMS: {
+    label: 'Gems',
+    earning: 'Games, ads, referrals, bonuses, and administrator rewards.',
+    debit: 'Exchanges, game purchases, corrections, and administrator adjustments.',
+    redemption: 'Redeemable only when a configured payout option accepts Gems.',
+  },
+  TOKENS: {
+    label: 'Tokens',
+    earning: 'Reward programs, referrals, games, bonuses, and administrator rewards.',
+    debit: 'Exchanges, purchases, corrections, and administrator adjustments.',
+    redemption: 'Redeemable only when a configured payout option accepts Tokens.',
+  },
+  SPINS: {
+    label: 'Spins',
+    earning: 'Daily rewards, games, bonuses, promotions, and administrator grants.',
+    debit: 'Game/reward spins, exchanges, corrections, and administrator adjustments.',
+    redemption: 'Not a direct payout currency unless explicitly configured.',
+  },
+};
+
+module.exports = { CURRENCY_RULES, TRANSACTION_TYPES, WALLET_CURRENCIES };

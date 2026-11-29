@@ -118,6 +118,13 @@ function validateWithdrawalId(req, _res, next) {
 function validateTransition(action) {
   return (req, _res, next) => {
     try {
+      if (action === 'cancel') {
+        if (!isPlainObject(req.body) || Object.keys(req.body).length !== 0) {
+          throw httpError(400, 'Cancellation requires an empty JSON object.');
+        }
+        req.validatedBody = {};
+        return next();
+      }
       if (!isPlainObject(req.body)) {
         throw httpError(400, 'A JSON object is required.');
       }

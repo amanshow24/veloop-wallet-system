@@ -42,6 +42,14 @@ const authorizeWithdrawalReview = authorizeRoles('ADMIN', 'INTERNAL');
 router.use(authenticate);
 router.post('/', withdrawalRateLimiter, validateEmptyQuery, validateCreateWithdrawal, createWithdrawal);
 router.get('/', validateWithdrawalListQuery, getWithdrawals);
+router.patch(
+  '/:withdrawalId/cancel',
+  reviewRateLimiter,
+  validateEmptyQuery,
+  validateWithdrawalId,
+  validateTransition('cancel'),
+  transitionWithdrawal('cancel'),
+);
 router.get('/:withdrawalId', validateEmptyQuery, validateWithdrawalId, getWithdrawal);
 router.patch(
   '/:withdrawalId/process',

@@ -7,6 +7,15 @@ const Wallet = require('../src/models/Wallet');
 const WalletTransaction = require('../src/models/WalletTransaction');
 
 const DEMO_EMAIL = 'demo@veloop.test';
+const DEMO_ADMIN_EMAIL = 'admin@veloop.test';
+const DEMO_ADMIN_PASSWORD = 'Admin@123456';
+const DEMO_ADMIN_BALANCES = {
+  ves: 0,
+  sves: 0,
+  gems: 0,
+  tokens: 0,
+  spins: 0,
+};
 const DEMO_BALANCES = {
   ves: 25000,
   sves: 5000,
@@ -87,6 +96,7 @@ async function seedDemoData() {
   }
 
   const passwordHash = await bcrypt.hash(getDemoPassword(), BCRYPT_ROUNDS);
+  const adminPasswordHash = await bcrypt.hash(DEMO_ADMIN_PASSWORD, BCRYPT_ROUNDS);
   await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
 
   const now = new Date();
@@ -106,6 +116,24 @@ async function seedDemoData() {
     { new: true, upsert: true, runValidators: true, timestamps: false },
   );
 
+  const admin = await User.findOneAndUpdate(
+    { email: DEMO_ADMIN_EMAIL },
+    {
+      $set: {
+        name: 'VELoop Demo Administrator',
+        email: DEMO_ADMIN_EMAIL,
+        passwordHash: adminPasswordHash,
+        accountStatus: 'ACTIVE',
+        role: 'ADMIN',
+        updatedAt: now,
+      },
+      $setOnInsert: {
+        createdAt: now,
+      },
+    },
+    { new: true, upsert: true, runValidators: true, timestamps: false },
+  );
+
   await Wallet.findOneAndUpdate(
     { userId: user._id },
     {
@@ -114,6 +142,20 @@ async function seedDemoData() {
         ...DEMO_BALANCES,
         createdAt: now,
         updatedAt: now,
+      },
+    },
+    { new: true, upsert: true, runValidators: true, timestamps: false },
+  );
+  await Wallet.findOneAndUpdate(
+    { userId: admin._id },
+    {
+      $set: {
+        ...DEMO_ADMIN_BALANCES,
+        updatedAt: now,
+      },
+      $setOnInsert: {
+        userId: admin._id,
+        createdAt: now,
       },
     },
     { new: true, upsert: true, runValidators: true, timestamps: false },
@@ -146,17 +188,18 @@ async function seedDemoData() {
   }
 
   console.log(`Demo/test user and wallet are ready: ${DEMO_EMAIL}`);
+  console.log(`Demo/test administrator is ready: ${DEMO_ADMIN_EMAIL}`);
   console.log('Seeded wallet balances and demo ledger records without overwriting existing records.');
 }
 
 if (require.main === module) {
   seedDemoData()
     .catch((error) => {
-      if (error.name === 'Error') {
-        console.error(`Demo seed failed: ${error.message}`);
-      } else {
-        console.error(`Demo seed failed: ${error.name}`);
-      }
+      const message = String(error.message || 'Unknown error')
+        .replace(process.env.MONGO_URI || '\u0000', '[configured MongoDB URI]')
+        .replace(/(mongodb(?:\+srv)?:\/\/[^:/@]+:)[^@]+@/i, '$1[REDACTED]@');
+      const code = error.code === undefined ? '' : ` (code ${error.code})`;
+      console.error(`Demo seed failed: ${error.name || 'Error'}${code}: ${message}`);
       process.exitCode = 1;
     })
     .finally(async () => {
@@ -169,6 +212,9 @@ if (require.main === module) {
 module.exports = {
   DEMO_BALANCES,
   DEMO_EMAIL,
+  DEMO_ADMIN_EMAIL,
+  DEMO_ADMIN_PASSWORD,
+  DEMO_ADMIN_BALANCES,
   DEMO_TRANSACTIONS,
   seedDemoData,
 };

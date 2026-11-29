@@ -33,6 +33,7 @@
 | `GET` | `/api/wallet` | Active account | Read the caller’s balances |
 | `GET` | `/api/wallet/summary` | Active account | Read balances and last-updated time |
 | `GET` | `/api/wallet/transactions` | Active account | List the caller’s paginated ledger |
+| `GET` | `/api/wallet/currencies` | Active account | Read currency earning, debit, and redemption rules |
 | `POST` | `/api/wallet/credit` | `ADMIN`, `INTERNAL` | Credit a target wallet |
 | `POST` | `/api/wallet/debit` | `ADMIN`, `INTERNAL` | Debit a target wallet |
 | `GET` | `/api/payout/methods` | Active account | Read payout catalog and nested options |
@@ -43,6 +44,11 @@
 | `PATCH` | `/api/withdrawals/:withdrawalId/process` | `ADMIN`, `INTERNAL` | Move `PENDING` to `PROCESSING` |
 | `PATCH` | `/api/withdrawals/:withdrawalId/approve` | `ADMIN`, `INTERNAL` | Move `PROCESSING` to `APPROVED` |
 | `PATCH` | `/api/withdrawals/:withdrawalId/reject` | `ADMIN`, `INTERNAL` | Reject and reverse a pending/processing debit |
+| `PATCH` | `/api/withdrawals/:withdrawalId/cancel` | Request owner | Cancel and refund a pending/processing debit |
+| `GET` | `/api/admin/users` | `ADMIN`, `INTERNAL` | List users and wallet balances |
+| `PATCH` | `/api/admin/users/:userId/status` | `ADMIN`, `INTERNAL` | Suspend or activate a user |
+| `GET` | `/api/admin/withdrawals` | `ADMIN`, `INTERNAL` | List all withdrawal requests |
+| `GET` | `/api/admin/transactions` | `ADMIN`, `INTERNAL` | List the full transaction ledger |
 | `GET` | `/api/health` | Public | Liveness check |
 | `GET` | `/api/ready` | Public | MongoDB readiness check |
 
@@ -352,7 +358,9 @@ back through a new `WITHDRAWAL_REVERSAL` ledger entry; the original debit
 remains unchanged. The status transition, reversal, and audit record commit
 atomically. Invalid transitions return **409**. Approval only records the
 review status; it does not transfer funds. `CANCELLED` is a stored status but
-has no public cancellation endpoint.
+can be reached through `PATCH /api/withdrawals/:withdrawalId/cancel`. Only the
+request owner may cancel a `PENDING` or `PROCESSING` request. Cancellation
+uses the same atomic debit reversal mechanism as rejection.
 
 ## Health and readiness
 
